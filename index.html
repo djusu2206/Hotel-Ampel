@@ -8,8 +8,8 @@
   <title>Hotel-Ampel</title>
   <link rel="manifest" href='data:application/manifest+json,{"name":"Hotel-Ampel","short_name":"Hotel-Ampel","start_url":".","display":"standalone","background_color":"#0f172a","theme_color":"#1e293b"}' />
 
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link id="leaflet-css" rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script id="leaflet-js" src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <style>
     :root {
@@ -27,16 +27,18 @@
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body, html { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
 
-    #app { display: flex; flex-direction: column; height: 100vh; }
+    #app { display: flex; flex-direction: column; height: 100dvh; width: 100%; overflow: hidden; }
     header {
       background: var(--card);
       padding: 10px 12px;
       border-bottom: 1px solid var(--border);
       z-index: 1000;
+      flex-shrink: 0;
     }
-    .search-row { display: flex; gap: 6px; }
+    .search-row { display: flex; gap: 6px; min-width: 0; }
     .search-row input {
-      flex: 1;
+      flex: 1 1 auto;
+      min-width: 0;
       padding: 10px;
       border-radius: 8px;
       border: 1px solid var(--border);
@@ -45,6 +47,7 @@
       font-size: 14px;
     }
     .btn {
+      flex: 0 0 auto;
       padding: 10px 12px;
       border: none;
       border-radius: 8px;
@@ -53,6 +56,7 @@
       font-weight: 600;
       font-size: 14px;
       cursor: pointer;
+      white-space: nowrap;
     }
     .btn:active { opacity: 0.85; }
     .btn-icon { background: var(--border); font-size: 16px; }
@@ -64,17 +68,20 @@
       display: flex;
       justify-content: space-between;
       gap: 8px;
+      min-width: 0;
     }
+    #status-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    .view { flex: 1; position: relative; display: none; overflow-y: auto; }
+    .view { flex: 1 1 auto; min-height: 0; position: relative; display: none; overflow-y: auto; }
     .view.active { display: block; }
-    #map { width: 100%; height: 100%; }
+    #map { width: 100%; height: 100%; background: #1e3a5f; }
 
     .map-fallback {
       padding: 20px;
       text-align: center;
-      color: var(--muted);
+      color: var(--text);
       font-size: 14px;
+      line-height: 1.5;
     }
 
     #list-view { padding: 12px; }
@@ -107,10 +114,10 @@
       border-radius: 6px; border: none; color: #fff; cursor: pointer;
     }
 
-    nav { display: flex; background: var(--card); border-top: 1px solid var(--border); z-index: 1000; }
+    nav { display: flex; background: var(--card); border-top: 1px solid var(--border); z-index: 1000; flex-shrink: 0; }
     nav button {
       flex: 1; padding: 12px; background: none; border: none;
-      color: var(--muted); font-size: 14px; font-weight: 600;
+      color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap;
     }
     nav button.active { color: var(--text); border-top: 3px solid var(--blue); }
 
@@ -128,4 +135,696 @@
     .quick-links { display: flex; gap: 6px; margin-bottom: 12px; }
     .quick-pill {
       flex: 1; padding: 8px 6px; border-radius: 8px; border: 1px solid var(--border);
-      background: #0f172a; color: #fff; font-size: 12px;
+      background: #0f172a; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;
+      text-align: center;
+    }
+    .quick-pill.route { background: #0284c7; border-color: #0284c7; }
+    .quick-pill.booking { background: #003580; border-color: #1d4ed8; }
+    .traffic-light { display: flex; gap: 10px; margin-bottom: 12px; }
+    .tl-btn {
+      flex: 1; padding: 12px 6px; border-radius: 10px; border: 2px solid transparent;
+      font-weight: 700; font-size: 13px; color: #0f172a; cursor: pointer; opacity: 0.5;
+    }
+    .tl-btn.selected { opacity: 1; border-color: #fff; transform: scale(1.03); }
+    .tl-green { background: var(--green); }
+    .tl-yellow { background: var(--yellow); }
+    .tl-red { background: var(--red); color: #fff; }
+
+    .ext-score-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .ext-score-row label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+    .ext-score-row input {
+      flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 14px;
+    }
+
+    #modal textarea {
+      width: 100%; height: 76px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); padding: 10px; font-size: 14px; resize: none;
+    }
+    .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .modal-actions button { flex: 1; }
+
+    .custom-pin {
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+    }
+
+    .hotel-label-tooltip {
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+      white-space: nowrap;
+    }
+
+    .gps-arrow-wrap {
+      width: 36px; height: 36px;
+      display: flex; align-items: center; justify-content: center;
+      filter: drop-shadow(0 2px 5px rgba(0,0,0,0.55));
+    }
+    .gps-arrow {
+      width: 0; height: 0;
+      border-left: 11px solid transparent;
+      border-right: 11px solid transparent;
+      border-bottom: 28px solid #38bdf8;
+      position: relative;
+    }
+    .gps-arrow::after {
+      content: '';
+      position: absolute;
+      left: -6px; top: 18px;
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #0284c7;
+    }
+
+    .address-pin-wrap {
+      width: 30px; height: 30px;
+      border-radius: 50% 50% 50% 0;
+      background: #f97316;
+      border: 2px solid #fff;
+      transform: rotate(-45deg);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .address-pin-wrap::after {
+      content: '';
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #fff;
+    }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <header>
+    <div class="search-row">
+      <input type="text" id="address-input" placeholder="Adresse oder Stadt eingeben..." onkeydown="if(event.key==='Enter')searchAddress()" />
+      <button class="btn" onclick="searchAddress()">Suchen</button>
+      <button class="btn btn-icon" title="Mein Standort" onclick="locateUser()">📍</button>
+    </div>
+    <div class="status-bar">
+      <span id="status-text">Starte Standortsuche...</span>
+      <span>Umkreis: 20 km</span>
+    </div>
+  </header>
+
+  <div id="map-view" class="view active">
+    <div id="map"></div>
+  </div>
+
+  <div id="list-view" class="view">
+    <div class="backup-row">
+      <button onclick="exportBackup()">💾 Backup exportieren</button>
+      <button onclick="document.getElementById('import-file').click()">📂 Backup importieren</button>
+      <input type="file" id="import-file" accept=".json" style="display:none" onchange="importBackup(event)" />
+    </div>
+    <div class="filter-row">
+      <button class="filter-btn active" onclick="setFilter('all', this)">Alle</button>
+      <button class="filter-btn" onclick="setFilter('green', this)">🟢 Gut</button>
+      <button class="filter-btn" onclick="setFilter('yellow', this)">🟡 Geht so</button>
+      <button class="filter-btn" onclick="setFilter('red', this)">🔴 Nie wieder</button>
+    </div>
+    <div id="hotel-list"></div>
+  </div>
+
+  <nav>
+    <button id="nav-map" class="active" onclick="switchTab('map')">🗺️ Karte (20 km)</button>
+    <button id="nav-list" onclick="switchTab('list')">📋 Meine Hotels (<span id="count-badge">0</span>)</button>
+  </nav>
+</div>
+
+<div id="modal-overlay">
+  <div id="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">Hotel bewerten</h3>
+    </div>
+    <div class="quick-links">
+      <button class="quick-pill" onclick="openGoogleReviews(activeHotel)">⭐ Google</button>
+      <button class="quick-pill booking" onclick="openBookingReviews(activeHotel)">🛏️ Booking</button>
+      <button class="quick-pill route" onclick="openGoogleMaps(activeHotel)">🧭 Route</button>
+    </div>
+    <div class="traffic-light">
+      <button class="tl-btn tl-green" data-rating="green" onclick="selectRating('green')">🟢 Gut</button>
+      <button class="tl-btn tl-yellow" data-rating="yellow" onclick="selectRating('yellow')">🟡 Geht so</button>
+      <button class="tl-btn tl-red" data-rating="red" onclick="selectRating('red')">🔴 Gar nicht</button>
+    </div>
+    <div class="ext-score-row">
+      <label for="ext-score-input">Ext. Bewertung:</label>
+      <input type="text" id="ext-score-input" placeholder="z. B. Google 4,3 oder Booking 8,6" />
+    </div>
+    <textarea id="note-input" placeholder="Kurze Notiz (z.B. Parkplatz, Frühstück, Lautstärke...)"></textarea>
+    <div class="modal-actions">
+      <button class="btn" style="background: var(--border);" onclick="closeModal()">Abbrechen</button>
+      <button class="btn" id="delete-btn" style="background: var(--red); display:none;" onclick="deleteRating()">Löschen</button>
+      <button class="btn" onclick="saveRating()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.onerror = function(msg) {
+    const el = document.getElementById('status-text');
+    if (el) el.textContent = 'Fehler: ' + msg;
+  };
+
+  const RADIUS_METERS = 20000;
+  const OVERPASS_ENDPOINTS = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter'
+  ];
+
+  let map, radiusCircle, gpsMarker, addressMarker;
+  let osmLayer = null;
+  let ratedLayer = null;
+  let ratedHotels = loadRatedHotelsSafe();
+  let currentCenter = { lat: 51.517, lon: 6.325 };
+  let activeHotel = null;
+  let selectedRating = 'green';
+  let currentFilter = 'all';
+  let currentHeading = 0;
+
+  function loadRatedHotelsSafe() {
+    try {
+      const raw = localStorage.getItem('hotelAmpelData');
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveRatedHotelsSafe() {
+    try {
+      localStorage.setItem('hotelAmpelData', JSON.stringify(ratedHotels));
+    } catch {
+      setStatus('Speicher voll oder blockiert – Backup exportieren.');
+    }
+  }
+
+  function ensureLeafletThenInit() {
+    updateBadge();
+    if (typeof L !== 'undefined') {
+      initMap();
+      return;
+    }
+
+    setStatus('Lade Karte über Ersatz-Server...');
+    const css = document.getElementById('leaflet-css');
+    if (css && !css.href.includes('cdnjs')) {
+      css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css';
+    }
+
+    const fallbackScript = document.createElement('script');
+    fallbackScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js';
+    fallbackScript.onload = () => initMap();
+    fallbackScript.onerror = () => {
+      document.getElementById('map').innerHTML =
+        '<div class="map-fallback">Karte konnte nicht geladen werden (Adblocker, Firewall oder Netz prüfen).<br>Tab „Meine Hotels“ funktioniert weiter.</div>';
+      setStatus('Leaflet blockiert oder nicht erreichbar.');
+    };
+    document.head.appendChild(fallbackScript);
+  }
+
+  function initMap() {
+    if (map) return;
+    try {
+      map = L.map('map').setView([currentCenter.lat, currentCenter.lon], 11);
+      const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap'
+      });
+
+      let tileErrors = 0;
+      tiles.on('tileerror', () => {
+        tileErrors++;
+        if (tileErrors >= 6) {
+          setStatus('Kartenkacheln verzögert – WLAN/VPN/Blocker prüfen.');
+        }
+      });
+      tiles.addTo(map);
+
+      osmLayer = L.layerGroup().addTo(map);
+      ratedLayer = L.layerGroup().addTo(map);
+
+      map.on('zoomend', updateTooltipVisibility);
+
+      renderRatedMarkers();
+      startHeadingWatch();
+      locateUser();
+    } catch (e) {
+      document.getElementById('map').innerHTML =
+        '<div class="map-fallback">Kartenstart fehlgeschlagen. Bitte Seite neu laden.</div>';
+      setStatus('Fehler: ' + (e && e.message ? e.message : 'Kartenstart'));
+    }
+  }
+
+  function startHeadingWatch() {
+    if (!window.DeviceOrientationEvent) return;
+    window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+    window.addEventListener('deviceorientation', handleOrientation, true);
+  }
+
+  function handleOrientation(event) {
+    let heading = null;
+    if (typeof event.webkitCompassHeading === 'number') {
+      heading = event.webkitCompassHeading;
+    } else if (event.absolute && typeof event.alpha === 'number') {
+      heading = (360 - event.alpha) % 360;
+    }
+    if (heading !== null && !Number.isNaN(heading)) {
+      currentHeading = heading;
+      updateGpsMarkerRotation();
+    }
+  }
+
+  function updateGpsMarkerRotation() {
+    if (!gpsMarker) return;
+    const el = gpsMarker.getElement();
+    if (!el) return;
+    const arrow = el.querySelector('.gps-arrow');
+    if (arrow) arrow.style.transform = `rotate(${currentHeading}deg)`;
+  }
+
+  function setGpsArrow(lat, lon, heading) {
+    if (!map) return;
+    if (typeof heading === 'number' && !Number.isNaN(heading)) {
+      currentHeading = heading;
+    }
+    const icon = L.divIcon({
+      className: '',
+      html: `<div class="gps-arrow-wrap"><div class="gps-arrow" style="transform: rotate(${currentHeading}deg);"></div></div>`,
+      iconSize: [36, 36],
+      iconAnchor: [18, 18]
+    });
+
+    if (gpsMarker) {
+      gpsMarker.setLatLng([lat, lon]);
+      gpsMarker.setIcon(icon);
+    } else {
+      gpsMarker = L.marker([lat, lon], { icon, zIndexOffset: 900 })
+        .addTo(map)
+        .bindTooltip('Mein GPS-Standort', { direction: 'top', offset: [0, -18], className: 'hotel-label-tooltip' });
+    }
+  }
+
+  function setAddressPin(lat, lon, label) {
+    if (!map) return;
+    const icon = L.divIcon({
+      className: '',
+      html: `<div class="address-pin-wrap"></div>`,
+      iconSize: [30, 30],
+      iconAnchor: [15, 30]
+    });
+
+    if (addressMarker) {
+      addressMarker.setLatLng([lat, lon]).setTooltipContent(`Adresse: ${label}`);
+    } else {
+      addressMarker = L.marker([lat, lon], { icon, zIndexOffset: 850 })
+        .addTo(map)
+        .bindTooltip(`Adresse: ${label}`, { direction: 'top', offset: [0, -28], className: 'hotel-label-tooltip' });
+    }
+  }
+
+  function locateUser() {
+    if (location.protocol === 'file:') {
+      setStatus('GPS blockiert: Über GitHub Pages (HTTPS) öffnen.');
+      return;
+    }
+    setStatus('Ermittle GPS-Standort...');
+    if (!navigator.geolocation) {
+      setStatus('GPS nicht verfügbar – nutze Adresssuche.');
+      if (map) loadHotelsInRadius(currentCenter.lat, currentCenter.lon, 'Standardort');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const { latitude, longitude, heading } = pos.coords;
+        setGpsArrow(latitude, longitude, heading);
+        setCenter(latitude, longitude, 'Dein Standort', false);
+      },
+      err => {
+        if (err.code === 1) {
+          setStatus('GPS abgelehnt – Adresssuche nutzen.');
+        } else {
+          setStatus('GPS-Signal nicht verfügbar – zeige Standard-Umkreis.');
+        }
+        if (map) loadHotelsInRadius(currentCenter.lat, currentCenter.lon, 'Standardort');
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  }
+
+  async function searchAddress() {
+    const query = document.getElementById('address-input').value.trim();
+    if (!query) return;
+    setStatus(`Suche "${query}"...`);
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      if (data.length === 0) {
+        setStatus('Adresse nicht gefunden.');
+        return;
+      }
+      const lat = parseFloat(data[0].lat);
+      const lon = parseFloat(data[0].lon);
+      const label = data[0].display_name.split(',')[0];
+      setAddressPin(lat, lon, label);
+      setCenter(lat, lon, label, true);
+    } catch {
+      setStatus('Fehler bei der Adresssuche.');
+    }
+  }
+
+  function setCenter(lat, lon, label, isAddressSearch) {
+    currentCenter = { lat, lon };
+    if (!map) return;
+    map.setView([lat, lon], 12);
+
+    if (radiusCircle) map.removeLayer(radiusCircle);
+    radiusCircle = L.circle([lat, lon], {
+      radius: RADIUS_METERS,
+      color: isAddressSearch ? '#f97316' : '#3b82f6',
+      fillColor: isAddressSearch ? '#f97316' : '#3b82f6',
+      fillOpacity: 0.08,
+      weight: 2
+    }).addTo(map);
+
+    renderRatedMarkers();
+    loadHotelsInRadius(lat, lon, label);
+  }
+
+  async function fetchOverpassWithFallback(query) {
+    for (let i = 0; i < OVERPASS_ENDPOINTS.length; i++) {
+      const endpoint = OVERPASS_ENDPOINTS[i];
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          body: query,
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        if (!res.ok) continue;
+        return await res.json();
+      } catch {
+        clearTimeout(timer);
+      }
+    }
+    return null;
+  }
+
+  async function loadHotelsInRadius(lat, lon, label) {
+    if (!map || !osmLayer) return;
+    setStatus(`Lade Hotels um ${label}...`);
+    osmLayer.clearLayers();
+
+    const query = `
+      [out:json][timeout:18];
+      (
+        node["tourism"="hotel"](around:${RADIUS_METERS},${lat},${lon});
+        way["tourism"="hotel"](around:${RADIUS_METERS},${lat},${lon});
+      );
+      out center tags;
+    `;
+
+    const data = await fetchOverpassWithFallback(query);
+    if (!data || !Array.isArray(data.elements)) {
+      setStatus('Hotel-Server überlastet – bewertete Hotels bleiben sichtbar.');
+      return;
+    }
+
+    let count = 0;
+    data.elements.forEach(el => {
+      const hLat = el.lat || (el.center && el.center.lat);
+      const hLon = el.lon || (el.center && el.center.lon);
+      const tags = el.tags || {};
+      const name = tags.name ? tags.name : 'Unbenanntes Hotel';
+      const city = tags['addr:city'] || '';
+      const id = `osm_${el.type}_${el.id}`;
+
+      if (!hLat || !hLon || ratedHotels[id]) return;
+
+      const icon = L.divIcon({
+        className: '',
+        html: `<div class="custom-pin" style="background:#3b82f6;"></div>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 11]
+      });
+
+      const marker = L.marker([hLat, hLon], { icon }).addTo(osmLayer);
+      marker.bindTooltip(name, {
+        permanent: map.getZoom() >= 13,
+        direction: 'top',
+        offset: [0, -12],
+        className: 'hotel-label-tooltip'
+      });
+      marker.on('click', () => openModal({ id, name, city, lat: hLat, lon: hLon }));
+      count++;
+    });
+
+    setStatus(`${count} unbewertete Hotels im 20-km-Umkreis.`);
+    updateTooltipVisibility();
+  }
+
+  function renderRatedMarkers() {
+    if (!map || !ratedLayer) return;
+    ratedLayer.clearLayers();
+    Object.values(ratedHotels).forEach(h => {
+      if (typeof h.lat !== 'number' || typeof h.lon !== 'number') return;
+      const color = h.rating === 'green' ? '#22c55e' : h.rating === 'yellow' ? '#eab308' : '#ef4444';
+      const icon = L.divIcon({
+        className: '',
+        html: `<div class="custom-pin" style="background:${color}; width:26px; height:26px;"></div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13]
+      });
+
+      const labelText = h.extScore ? `${h.name} (${h.extScore})` : h.name;
+      const marker = L.marker([h.lat, h.lon], { icon }).addTo(ratedLayer);
+      marker.bindTooltip(labelText, {
+        permanent: true,
+        direction: 'top',
+        offset: [0, -14],
+        className: 'hotel-label-tooltip'
+      });
+      marker.on('click', () => openModal(h));
+    });
+    updateTooltipVisibility();
+  }
+
+  function updateTooltipVisibility() {
+    if (!map || !osmLayer || !ratedLayer) return;
+    const zoom = map.getZoom();
+    osmLayer.eachLayer(layer => {
+      if (!layer.getTooltip) return;
+      const tip = layer.getTooltip();
+      if (!tip) return;
+      if (zoom >= 13) {
+        if (!tip.options.permanent) {
+          layer.unbindTooltip();
+          layer.bindTooltip(tip._content, {
+            permanent: true, direction: 'top', offset: [0, -12], className: 'hotel-label-tooltip'
+          });
+        }
+      } else if (tip.options.permanent) {
+        layer.unbindTooltip();
+        layer.bindTooltip(tip._content, {
+          permanent: false, direction: 'top', offset: [0, -12], className: 'hotel-label-tooltip'
+        });
+      }
+    });
+
+    ratedLayer.eachLayer(layer => {
+      const el = layer.getTooltip && layer.getTooltip().getElement();
+      if (el) el.style.display = zoom >= 11 ? 'block' : 'none';
+    });
+  }
+
+  function openGoogleMaps(hotel) {
+    if (!hotel) return;
+    window.open(`https://www.google.com/maps/dir/?api=1&destination=${hotel.lat},${hotel.lon}`, '_blank');
+  }
+
+  function openGoogleReviews(hotel) {
+    if (!hotel) return;
+    const place = hotel.city ? ` ${hotel.city}` : '';
+    const q = encodeURIComponent(`${hotel.name}${place} Hotel`);
+    window.open(`https://www.google.com/search?q=${q}`, '_blank');
+  }
+
+  function openBookingReviews(hotel) {
+    if (!hotel) return;
+    const place = hotel.city ? ` ${hotel.city}` : '';
+    const q = encodeURIComponent(`site:booking.com ${hotel.name}${place}`);
+    window.open(`https://www.google.com/search?q=${q}`, '_blank');
+  }
+
+  function openModal(hotel) {
+    activeHotel = hotel;
+    const existing = ratedHotels[hotel.id];
+    document.getElementById('modal-title').textContent = hotel.name;
+    document.getElementById('ext-score-input').value = existing ? (existing.extScore || '') : '';
+    document.getElementById('note-input').value = existing ? (existing.note || '') : '';
+    document.getElementById('delete-btn').style.display = existing ? 'block' : 'none';
+    selectRating(existing ? existing.rating : 'green');
+    document.getElementById('modal-overlay').classList.add('open');
+  }
+
+  function closeModal() {
+    document.getElementById('modal-overlay').classList.remove('open');
+  }
+
+  function selectRating(rating) {
+    selectedRating = rating;
+    document.querySelectorAll('.tl-btn').forEach(btn => {
+      btn.classList.toggle('selected', btn.dataset.rating === rating);
+    });
+  }
+
+  function saveRating() {
+    if (!activeHotel) return;
+    ratedHotels[activeHotel.id] = {
+      id: activeHotel.id,
+      name: activeHotel.name,
+      city: activeHotel.city || '',
+      lat: activeHotel.lat,
+      lon: activeHotel.lon,
+      rating: selectedRating,
+      extScore: document.getElementById('ext-score-input').value.trim(),
+      note: document.getElementById('note-input').value.trim(),
+      updatedAt: new Date().toLocaleDateString('de-DE')
+    };
+    saveRatedHotelsSafe();
+    closeModal();
+    renderRatedMarkers();
+    renderList();
+    updateBadge();
+    loadHotelsInRadius(currentCenter.lat, currentCenter.lon, 'Kartenmitte');
+  }
+
+  function deleteRating() {
+    if (!activeHotel) return;
+    delete ratedHotels[activeHotel.id];
+    saveRatedHotelsSafe();
+    closeModal();
+    renderRatedMarkers();
+    renderList();
+    updateBadge();
+  }
+
+  function exportBackup() {
+    const dataStr = JSON.stringify(ratedHotels, null, 2);
+    const blob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hotel-ampel-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importBackup(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const imported = JSON.parse(e.target.result);
+        if (typeof imported !== 'object' || imported === null || Array.isArray(imported)) throw new Error();
+        ratedHotels = { ...ratedHotels, ...imported };
+        saveRatedHotelsSafe();
+        renderRatedMarkers();
+        renderList();
+        updateBadge();
+        alert('Backup erfolgreich importiert!');
+      } catch {
+        alert('Fehler: Die Datei ist kein gültiges Hotel-Ampel-Backup.');
+      }
+      event.target.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  function setFilter(filter, btn) {
+    currentFilter = filter;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderList();
+  }
+
+  function renderList() {
+    const container = document.getElementById('hotel-list');
+    container.innerHTML = '';
+    const items = Object.values(ratedHotels)
+      .filter(h => currentFilter === 'all' || h.rating === currentFilter)
+      .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+
+    if (items.length === 0) {
+      container.innerHTML = '<p style="color:#94a3b8; text-align:center;">Noch keine Hotels in dieser Kategorie.</p>';
+      return;
+    }
+
+    items.forEach(h => {
+      const card = document.createElement('div');
+      card.className = `hotel-card ${h.rating || 'blue'}`;
+      const label = h.rating === 'green' ? '🟢 Gut' : h.rating === 'yellow' ? '🟡 Geht so' : '🔴 Gar nicht';
+      const scoreBadge = h.extScore ? `<span class="ext-badge">⭐ ${h.extScore}</span>` : '';
+      const safeJson = JSON.stringify(h).replace(/'/g, '&#39;');
+      card.innerHTML = `
+        <h4><span>${h.name || 'Hotel'}</span>${scoreBadge}</h4>
+        <p>${label} • Stand: ${h.updatedAt || '-'}</p>
+        ${h.note ? `<div class="note">${h.note}</div>` : ''}
+        <div class="card-actions">
+          <button style="background:#3b82f6;" onclick='jumpToHotel(${safeJson})'>🗺️ Karte</button>
+          <button style="background:#0284c7;" onclick='openGoogleMaps(${safeJson})'>🧭 Route</button>
+          <button style="background:#334155;" onclick='openModal(${safeJson})'>✏️ Bearbeiten</button>
+        </div>
+      `;
+      container.appendChild(card);
+    });
+  }
+
+  function jumpToHotel(h) {
+    switchTab('map');
+    if (map) map.setView([h.lat, h.lon], 15);
+  }
+
+  function switchTab(tab) {
+    document.getElementById('map-view').classList.toggle('active', tab === 'map');
+    document.getElementById('list-view').classList.toggle('active', tab === 'list');
+    document.getElementById('nav-map').classList.toggle('active', tab === 'map');
+    document.getElementById('nav-list').classList.toggle('active', tab === 'list');
+    if (tab === 'map') {
+      if (map) {
+        setTimeout(() => {
+          map.invalidateSize();
+          updateTooltipVisibility();
+        }, 100);
+      }
+    } else {
+      renderList();
+    }
+  }
+
+  function updateBadge() {
+    document.getElementById('count-badge').textContent = Object.keys(ratedHotels).length;
+  }
+
+  function setStatus(msg) {
+    document.getElementById('status-text').textContent = msg;
+  }
+
+  ensureLeafletThenInit();
+</script>
+</body>
+</html>
