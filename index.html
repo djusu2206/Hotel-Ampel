@@ -70,6 +70,13 @@
     .view.active { display: block; }
     #map { width: 100%; height: 100%; }
 
+    .map-fallback {
+      padding: 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
     #list-view { padding: 12px; }
     .backup-row { display: flex; gap: 8px; margin-bottom: 12px; }
     .backup-row button {
@@ -121,172 +128,4 @@
     .quick-links { display: flex; gap: 6px; margin-bottom: 12px; }
     .quick-pill {
       flex: 1; padding: 8px 6px; border-radius: 8px; border: 1px solid var(--border);
-      background: #0f172a; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;
-      text-align: center;
-    }
-    .quick-pill.route { background: #0284c7; border-color: #0284c7; }
-    .quick-pill.booking { background: #003580; border-color: #1d4ed8; }
-    .traffic-light { display: flex; gap: 10px; margin-bottom: 12px; }
-    .tl-btn {
-      flex: 1; padding: 12px 6px; border-radius: 10px; border: 2px solid transparent;
-      font-weight: 700; font-size: 13px; color: #0f172a; cursor: pointer; opacity: 0.5;
-    }
-    .tl-btn.selected { opacity: 1; border-color: #fff; transform: scale(1.03); }
-    .tl-green { background: var(--green); }
-    .tl-yellow { background: var(--yellow); }
-    .tl-red { background: var(--red); color: #fff; }
-
-    .ext-score-row {
-      display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
-    }
-    .ext-score-row label { font-size: 13px; color: var(--muted); white-space: nowrap; }
-    .ext-score-row input {
-      flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--bg); color: var(--text); font-size: 14px;
-    }
-
-    #modal textarea {
-      width: 100%; height: 76px; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--bg); color: var(--text); padding: 10px; font-size: 14px; resize: none;
-    }
-    .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
-    .modal-actions button { flex: 1; }
-
-    .custom-pin {
-      width: 22px; height: 22px; border-radius: 50%;
-      border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.5);
-    }
-
-    .hotel-label-tooltip {
-      background: rgba(15, 23, 42, 0.92);
-      color: #f8fafc;
-      border: 1px solid #475569;
-      border-radius: 6px;
-      padding: 2px 6px;
-      font-size: 11px;
-      font-weight: 600;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
-      white-space: nowrap;
-    }
-
-    .gps-arrow-wrap {
-      width: 36px; height: 36px;
-      display: flex; align-items: center; justify-content: center;
-      filter: drop-shadow(0 2px 5px rgba(0,0,0,0.55));
-    }
-    .gps-arrow {
-      width: 0; height: 0;
-      border-left: 11px solid transparent;
-      border-right: 11px solid transparent;
-      border-bottom: 28px solid #38bdf8;
-      position: relative;
-    }
-    .gps-arrow::after {
-      content: '';
-      position: absolute;
-      left: -6px; top: 18px;
-      width: 12px; height: 12px;
-      border-radius: 50%;
-      background: #fff;
-      border: 2px solid #0284c7;
-    }
-
-    .address-pin-wrap {
-      width: 30px; height: 30px;
-      border-radius: 50% 50% 50% 0;
-      background: #f97316;
-      border: 2px solid #fff;
-      transform: rotate(-45deg);
-      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
-      display: flex; align-items: center; justify-content: center;
-    }
-    .address-pin-wrap::after {
-      content: '';
-      width: 10px; height: 10px;
-      border-radius: 50%;
-      background: #fff;
-    }
-  </style>
-</head>
-<body>
-
-<div id="app">
-  <header>
-    <div class="search-row">
-      <input type="text" id="address-input" placeholder="Adresse oder Stadt eingeben..." />
-      <button class="btn" onclick="searchAddress()">Suchen</button>
-      <button class="btn btn-icon" title="Mein Standort" onclick="locateUser()">📍</button>
-    </div>
-    <div class="status-bar">
-      <span id="status-text">Starte Standortsuche...</span>
-      <span>Umkreis: 20 km</span>
-    </div>
-  </header>
-
-  <div id="map-view" class="view active">
-    <div id="map"></div>
-  </div>
-
-  <div id="list-view" class="view">
-    <div class="backup-row">
-      <button onclick="exportBackup()">💾 Backup exportieren</button>
-      <button onclick="document.getElementById('import-file').click()">📂 Backup importieren</button>
-      <input type="file" id="import-file" accept=".json" style="display:none" onchange="importBackup(event)" />
-    </div>
-    <div class="filter-row">
-      <button class="filter-btn active" onclick="setFilter('all', this)">Alle</button>
-      <button class="filter-btn" onclick="setFilter('green', this)">🟢 Gut</button>
-      <button class="filter-btn" onclick="setFilter('yellow', this)">🟡 Geht so</button>
-      <button class="filter-btn" onclick="setFilter('red', this)">🔴 Nie wieder</button>
-    </div>
-    <div id="hotel-list"></div>
-  </div>
-
-  <nav>
-    <button id="nav-map" class="active" onclick="switchTab('map')">🗺️ Karte (20 km)</button>
-    <button id="nav-list" onclick="switchTab('list')">📋 Meine Hotels (<span id="count-badge">0</span>)</button>
-  </nav>
-</div>
-
-<div id="modal-overlay">
-  <div id="modal">
-    <div class="modal-header">
-      <h3 id="modal-title">Hotel bewerten</h3>
-    </div>
-    <div class="quick-links">
-      <button class="quick-pill" onclick="openGoogleReviews(activeHotel)">⭐ Google</button>
-      <button class="quick-pill booking" onclick="openBookingReviews(activeHotel)">🛏️ Booking</button>
-      <button class="quick-pill route" onclick="openGoogleMaps(activeHotel)">🧭 Route</button>
-    </div>
-    <div class="traffic-light">
-      <button class="tl-btn tl-green" data-rating="green" onclick="selectRating('green')">🟢 Gut</button>
-      <button class="tl-btn tl-yellow" data-rating="yellow" onclick="selectRating('yellow')">🟡 Geht so</button>
-      <button class="tl-btn tl-red" data-rating="red" onclick="selectRating('red')">🔴 Gar nicht</button>
-    </div>
-    <div class="ext-score-row">
-      <label for="ext-score-input">Ext. Bewertung:</label>
-      <input type="text" id="ext-score-input" placeholder="z. B. Google 4,3 oder Booking 8,6" />
-    </div>
-    <textarea id="note-input" placeholder="Kurze Notiz (z.B. Parkplatz, Frühstück, Lautstärke...)"></textarea>
-    <div class="modal-actions">
-      <button class="btn" style="background: var(--border);" onclick="closeModal()">Abbrechen</button>
-      <button class="btn" id="delete-btn" style="background: var(--red); display:none;" onclick="deleteRating()">Löschen</button>
-      <button class="btn" onclick="saveRating()">Speichern</button>
-    </div>
-  </div>
-</div>
-
-<script>
-  const RADIUS_METERS = 20000;
-  let map, radiusCircle, gpsMarker, addressMarker;
-  let osmLayer = L.layerGroup();
-  let ratedLayer = L.layerGroup();
-  let ratedHotels = JSON.parse(localStorage.getItem('hotelAmpelData') || '{}');
-  let currentCenter = { lat: 51.616, lon: 6.245 };
-  let activeHotel = null;
-  let selectedRating = 'green';
-  let currentFilter = 'all';
-  let currentHeading = 0;
-
-  function initMap() {
-    map = L.map('map
+      background: #0f172a; color: #fff; font-size: 12px;
