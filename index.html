@@ -460,7 +460,9 @@
       data.elements.forEach(el => {
         const hLat = el.lat || (el.center && el.center.lat);
         const hLon = el.lon || (el.center && el.center.lon);
-        const name = (el.tags && el.tags.name) ? el.tags.name : 'Unbenanntes Hotel';
+        const tags = el.tags || {};
+        const name = tags.name ? tags.name : 'Unbenanntes Hotel';
+        const city = tags['addr:city'] || '';
         const id = `osm_${el.type}_${el.id}`;
 
         if (!hLat || !hLon || ratedHotels[id]) return;
@@ -479,7 +481,7 @@
           offset: [0, -12],
           className: 'hotel-label-tooltip'
         });
-        marker.on('click', () => openModal({ id, name, lat: hLat, lon: hLon }));
+        marker.on('click', () => openModal({ id, name, city, lat: hLat, lon: hLon }));
         count++;
       });
 
@@ -548,13 +550,15 @@
 
   function openGoogleReviews(hotel) {
     if (!hotel) return;
-    const q = encodeURIComponent(`${hotel.name} Hotel Bewertungen`);
+    const place = hotel.city ? ` ${hotel.city}` : '';
+    const q = encodeURIComponent(`${hotel.name}${place} Hotel`);
     window.open(`https://www.google.com/search?q=${q}`, '_blank');
   }
 
   function openBookingReviews(hotel) {
     if (!hotel) return;
-    const q = encodeURIComponent(hotel.name);
+    const place = hotel.city ? ` ${hotel.city}` : '';
+    const q = encodeURIComponent(`${hotel.name}${place}`);
     window.open(`https://www.booking.com/searchresults.de.html?ss=${q}`, '_blank');
   }
 
@@ -585,6 +589,7 @@
     ratedHotels[activeHotel.id] = {
       id: activeHotel.id,
       name: activeHotel.name,
+      city: activeHotel.city || '',
       lat: activeHotel.lat,
       lon: activeHotel.lon,
       rating: selectedRating,
